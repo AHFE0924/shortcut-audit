@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# WHO catalogue data is CC BY-NC-SA 3.0 IGO: non-commercial, and share-alike
+# that would propagate to this MIT-licensed code. Derived tables stay out of
+# this repository. tests/test_tb_case.py takes the path as an argument, so the
+# test ships without the data.
+tb_example.csv
+*.xlsx
+supply_features.json
