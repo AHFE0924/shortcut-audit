@@ -240,6 +240,9 @@ def b_position_only(y, tr, te, positions=None, n_bins=20, **_):
     return _onehot_fit_predict(list(btr), y[tr], list(bte))
 
 
+_TIE_TOL = 1e-12
+
+
 def _kmers(s, k=3):
     s = str(s)
     return {s[i:i + k] for i in range(max(0, len(s) - k + 1))}
@@ -259,13 +262,19 @@ def b_homology_1nn(y, tr, te, sequences=None, k=3, **_):
     out = []
     for j in np.flatnonzero(te):
         q = _kmers(seqs[j], k)
-        best, best_y = -1.0, float(ytr.mean())
+        best, tied = -1.0, []
         for s, yy in zip(tr_sets, ytr):
             u = len(q | s)
             jac = (len(q & s) / u) if u else 0.0
-            if jac > best:
-                best, best_y = jac, float(yy)
-        out.append(best_y)
+            # Ties are the common case on close homologs: a single substitution
+            # moves at most k of ~L k-mers, so many training sequences sit at the
+            # same Jaccard. Taking the first maximum would make the score depend
+            # on input row order, so average the labels of every tied neighbour.
+            if jac > best + _TIE_TOL:
+                best, tied = jac, [float(yy)]
+            elif abs(jac - best) <= _TIE_TOL:
+                tied.append(float(yy))
+        out.append(sum(tied) / len(tied) if tied else float(ytr.mean()))
     return np.array(out)
 
 

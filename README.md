@@ -87,6 +87,7 @@ reported as skipped, never silently dropped.
 
 ```bash
 python tests/test_synthetic.py        # five cases with known answers
+python tests/test_homology_real.py    # 100 real NDM variants, no arguments needed
 python tests/test_tb_case.py <features.json>
 ```
 
@@ -100,11 +101,24 @@ a published feature AUROC of ~0.51. The audit returns a ceiling of 0.954 against
 that, reproducing the published conclusion that the gene explains more than the
 feature does.
 
+`test_homology_real.py` runs `homology_1nn` on 100 real NDM beta-lactamase
+variants, rebuilt from their published mutation lists against the NDM-1
+reference. Synthetic strings cannot reproduce the regime this baseline is for --
+a family of close homologs whose median pairwise Jaccard is 0.93 -- and that
+regime is where its tie behaviour decides the answer.
+
 ## Honest limitations
 
 - **Binary classification only.** No regression, no multi-class.
 - **`homology_1nn` uses k-mer Jaccard, not alignment identity.** It keeps the
-  dependency list to numpy and scikit-learn; it is a similarity proxy.
+  dependency list to numpy and scikit-learn; it is a similarity proxy. On close
+  homologs it is a coarse one: a single substitution moves at most `k` of roughly
+  `L` k-mers, so the most similar training sequence is frequently not unique. On
+  the 100-variant NDM set, 11 of 30 held-out rows have a tie at the top. The
+  baseline averages the labels of every tied neighbour, which makes the score
+  independent of input row order, but it cannot separate sequences the k-mer
+  proxy cannot tell apart. Where that resolution matters, the number is a floor
+  on homology leakage rather than a measurement of it.
 - **`label_prior` is exactly 0.5 under AUROC by construction.** It is a harness
   check, not a discriminative baseline, and is excluded from the ceiling.
 - **Group-keyed baselines cannot be split-tested.** Under a group-disjoint split a
