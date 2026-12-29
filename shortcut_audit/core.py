@@ -203,6 +203,17 @@ def _onehot_fit_predict(train_keys, y_train, test_keys):
     uniq = {k: i for i, k in enumerate(sorted(set(train_keys)))}
     if len(uniq) < 2:
         return None
+    # The fit must depend on the multiset of (key, label) pairs, not on the
+    # order the caller happened to pass them in. lbfgs sums gradients, so a
+    # permuted matrix converges to bitwise-different coefficients, and AUROC
+    # is a rank statistic: near-equal categories then swap in a block and the
+    # score jumps. Sorting first makes the matrix canonical. A tighter solver
+    # tolerance does not fix this -- it makes it worse.
+    y_train = np.asarray(y_train)
+    _order = sorted(range(len(train_keys)),
+                    key=lambda r: (uniq[train_keys[r]], int(y_train[r])))
+    train_keys = [train_keys[r] for r in _order]
+    y_train = y_train[_order]
     Xtr = np.zeros((len(train_keys), len(uniq)))
     for r, k in enumerate(train_keys):
         Xtr[r, uniq[k]] = 1.0
@@ -385,13 +396,20 @@ def audit(y, split, groups=None, positions=None, sequences=None,
         res = BaselineResult(name, uses, score=float(mfun(y[te], s)))
 
         if n_bootstrap and name != "label_prior":
-            yte, idx = y[te], np.arange(int(te.sum()))
+            # Resample canonically ordered pairs. The rng is seeded, so it draws
+            # the same index sequence every run; without this the row sitting at
+            # each index depends on the caller's ordering and the interval moves
+            # on identical data.
+            yte_r, ste_r = y[te], np.asarray(s)
+            _ord = np.lexsort((yte_r, ste_r))
+            yte, ste = yte_r[_ord], ste_r[_ord]
+            idx = np.arange(len(yte))
             vals = []
             for _ in range(n_bootstrap):
                 b = rng.choice(idx, size=len(idx), replace=True)
                 if len(set(yte[b])) < 2:
                     continue
-                vals.append(mfun(yte[b], np.asarray(s)[b]))
+                vals.append(mfun(yte[b], ste[b]))
             if vals:
                 res.ci = (float(np.percentile(vals, 2.5)),
                           float(np.percentile(vals, 97.5)))

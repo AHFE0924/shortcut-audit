@@ -88,6 +88,7 @@ reported as skipped, never silently dropped.
 ```bash
 python tests/test_synthetic.py        # five cases with known answers
 python tests/test_homology_real.py    # 100 real NDM variants, no arguments needed
+python tests/test_invariance.py       # row order must not change any number
 python tests/test_tb_case.py <features.json>
 ```
 
@@ -100,6 +101,15 @@ whose answer is independently known: 121 positives, 79% of them in two genes, an
 a published feature AUROC of ~0.51. The audit returns a ceiling of 0.954 against
 that, reproducing the published conclusion that the gene explains more than the
 feature does.
+
+`test_invariance.py` permutes the whole dataset and requires every reported
+field -- ceiling, margin, verdict, each score, each interval -- to come back
+identical. A dataframe that was sorted or grouped upstream is the same dataset,
+so a number that moves with row order is not a property of the data. This test
+found two defects beyond the tie bug: the one-hot fit converged differently on
+permuted rows, which moved the reported **ceiling** when positions were the only
+feature, and the seeded bootstrap resampled positions rather than canonically
+ordered pairs, so every interval drifted.
 
 `test_homology_real.py` runs `homology_1nn` on 100 real NDM beta-lactamase
 variants, rebuilt from their published mutation lists against the NDM-1
