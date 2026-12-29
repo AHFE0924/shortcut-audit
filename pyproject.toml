@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shortcut-audit"
-version = "0.1.1"
+version = "0.1.2"
 description = "How much of a benchmark score is reachable without the features"
 readme = "README.md"
 requires-python = ">=3.10"
