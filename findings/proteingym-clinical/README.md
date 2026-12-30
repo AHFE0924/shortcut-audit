@@ -171,6 +171,14 @@ in the [ProteinGym repository](https://github.com/OATML-Markslab/ProteinGym).
 ProteinGym is MIT licensed and its authors made the design choice that this
 audit confirms works.
 
+Note on where the project lives: this audit used ProteinGym v1 data and the
+per-gene AUCs published in `OATML-Markslab/ProteinGym`. In December 2026 the
+maintainers stated that they no longer maintain that repository and moved the
+project to [github.com/ProteinGym](https://github.com/ProteinGym), where it is
+being reworked. The clinical benchmark audited here has not yet been ported
+there, so these numbers describe v1 as published, not whatever the rebuild
+settles on.
+
 ```bibtex
 @inproceedings{NEURIPS2023_cac723e5,
   author    = {Notin, Pascal and Kollasch, Aaron and Ritter, Daniel and
