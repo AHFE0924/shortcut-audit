@@ -7,9 +7,17 @@ proteins, 51.0% pathogenic.
 **Short version.** ProteinGym averages AUC per gene, and that is the right
 call: it reduces gene identity to chance, which is the failure most ClinVar
 benchmarks have. It does not reduce *position* to chance. A baseline that knows
-only the residue index reaches a mean per-gene AUC of **0.689**, inside the
-benchmark's own protocol. Several published predictors sit within 0.05 to 0.13
-of that.
+only the residue index reaches a mean per-gene AUC of **0.671** across 1,642
+genes, inside the benchmark's own protocol. The three lowest-scoring published
+predictors sit within 0.07 to 0.15 of that.
+
+> **Revised 30 Dec, same day.** The first version of this page scored 950 genes
+> with a single 70/30 split per gene and reported 0.689. Extending to every
+> gene with at least two variants of each class — 1,642 genes, 87% of variants
+> — gives **0.671**, and weakens the headline comparison: position ties or
+> beats ClinPred on **6.2%** of genes, not the 18% first reported. The 950-gene
+> subset was the larger genes, which is where position does best. The numbers
+> below are the fuller, less flattering ones.
 
 This is not a claim that the benchmark is broken. See
 [what this does not claim](#what-this-does-not-claim).
@@ -43,15 +51,34 @@ ProteinGym's.
 
 ## 2. Position is not covered
 
-A supervised baseline given only the residue index, trained on 70% of each
-gene's variants and tested on the rest. 950 genes with at least 10 variants and
-both classes on each side of the split, covering 44,284 variants.
+A supervised baseline given only the residue index, scored by within-gene
+stratified k-fold (k up to 5), AUC computed per fold and averaged. Every gene
+with at least two variants of each class qualifies: **1,642 genes, 54,331
+variants, 87% of the benchmark**.
 
 | | |
 |---|---|
-| Mean per-gene AUC, 5 independent splits | **0.689** (sd 0.005) |
-| Variant-weighted mean | 0.735 |
-| Labels shuffled within gene, 5 seeds | **0.502** (sd 0.010) |
+| Mean per-gene AUC, 5 seeds | **0.671** (sd 0.004) |
+| Variant-weighted mean | 0.708 |
+| Median gene | 0.686 |
+| Labels shuffled within gene, 5 seeds | **0.502** (sd 0.002) |
+| Genes above 0.70 | 47% |
+
+### Why per-fold AUC rather than pooled out-of-fold predictions
+
+Each fold fits its own model, so out-of-fold predictions are not on a common
+scale and pooling them before ranking is not safe. Measured against shuffled
+labels, where the true answer is 0.5 by construction:
+
+| Protocol | Null | Bias |
+|---|---|---|
+| Pooled out-of-fold | 0.485 | **−0.015** |
+| Mean of per-fold AUC | 0.506 | +0.006 |
+| Mean of 5 random splits | 0.505 | +0.005 |
+
+Pooling is biased low. This page uses per-fold averaging, which has the
+smallest bias and the widest gene coverage. The residual +0.005 is not
+corrected for; subtract it if you want the conservative reading.
 
 The shuffled control is the point: destroy the position–label relationship and
 the number collapses to chance, so this is structure in the data rather than
@@ -61,10 +88,15 @@ It grows with how well-studied the gene is:
 
 | Variants in gene | Genes | Mean AUC |
 |---|---|---|
-| 10–20 | 334 | 0.649 |
-| 20–50 | 383 | 0.679 |
-| 50–150 | 187 | 0.764 |
-| 150+ | 46 | **0.792** |
+| 2–10 | 376 | 0.605 |
+| 10–20 | 541 | 0.653 |
+| 20–50 | 467 | 0.679 |
+| 50–150 | 209 | 0.732 |
+| 150+ | 49 | **0.781** |
+
+The 883 genes that cannot be scored have fewer than two variants of one class.
+They hold 13% of the benchmark and are, by construction, the ones where any
+within-gene estimate would be noise.
 
 ## 3. Against the published models, on the same genes
 
@@ -74,24 +106,25 @@ identical gene set, model by model.
 
 | Track | Model | Model AUC | Position | Margin | Genes where position ties or wins |
 |---|---|---|---|---|---|
-| supervised | FATHMM | 0.736 | 0.690 | **0.046** | **47%** |
-| supervised | DANN | 0.814 | 0.692 | 0.123 | 41% |
-| supervised | MutationTaster | 0.823 | 0.691 | 0.133 | 37% |
-| supervised | PolyPhen2 (HVAR) | 0.906 | 0.689 | 0.217 | 26% |
-| supervised | CADD | 0.912 | 0.691 | 0.221 | 26% |
-| supervised | REVEL | 0.945 | 0.688 | 0.257 | 21% |
-| supervised | MetaRNN | 0.980 | 0.691 | 0.288 | 19% |
-| supervised | ClinPred | 0.983 | 0.691 | 0.292 | 18% |
-| zero-shot | LRT | 0.807 | 0.691 | 0.117 | 39% |
-| zero-shot | SIFT | 0.889 | 0.690 | 0.199 | 30% |
-| zero-shot | ESM-1b | 0.905 | 0.691 | 0.214 | 25% |
-| zero-shot | EVE | 0.927 | 0.691 | 0.237 | 23% |
-| zero-shot | PoET (200M) | 0.933 | 0.691 | 0.243 | 23% |
+| supervised | FATHMM | 0.736 | 0.663 | **0.073** | **40%** |
+| supervised | DANN | 0.815 | 0.663 | 0.151 | 30% |
+| supervised | MutationTaster | 0.817 | 0.663 | 0.154 | 28% |
+| supervised | PolyPhen2 (HVAR) | 0.901 | 0.663 | 0.239 | 15% |
+| supervised | CADD | 0.911 | 0.663 | 0.247 | 15% |
+| supervised | REVEL | 0.938 | 0.662 | 0.277 | 10% |
+| supervised | MetaRNN | 0.980 | 0.663 | 0.317 | 7% |
+| supervised | ClinPred | 0.983 | 0.663 | 0.320 | 6% |
+| zero-shot | LRT | 0.805 | 0.662 | 0.143 | 29% |
+| zero-shot | SIFT | 0.887 | 0.663 | 0.224 | 19% |
+| zero-shot | ESM-1b | 0.901 | 0.663 | 0.238 | 15% |
+| zero-shot | EVE | 0.923 | 0.663 | 0.260 | 12% |
+| zero-shot | PoET (200M) | 0.930 | 0.663 | 0.267 | 12% |
 
 All 29 models are printed by `run_audit.py`.
 
-Even against ClinPred at the top of the board, residue index alone ties or
-beats it on 18% of genes.
+The strong models clearly beat position: ClinPred is ahead on 94% of genes.
+The interesting end of the table is the bottom — FATHMM, a published and still
+widely cited predictor, is ahead of residue index on only 60% of them.
 
 ## What this does not claim
 
@@ -99,9 +132,9 @@ beats it on 18% of genes.
   only.** This baseline trains on 70% of each gene's labels. PoET, EVE, GEMME,
   ESM-1b and the other zero-shot entries see no labels at all. The supervised
   rows are the like-for-like comparison.
-- **These 950 genes are the larger ones.** ProteinGym's published averages run
-  over all 2,525 genes, so the model AUCs in section 3 differ from the
-  leaderboard (ESM-1b is 0.905 on this subset against 0.892 published). Every
+- **These 1,642 genes are not all 2,525.** ProteinGym's published averages run
+  over every gene, so the model AUCs in section 3 differ slightly from the
+  leaderboard (ESM-1b is 0.901 on this subset against 0.892 published). Every
   row compares matched genes, so the margins hold, but they do not transfer to
   leaderboard figures.
 - **Position carrying signal is not by itself a defect.** Pathogenic variants
@@ -116,7 +149,7 @@ beats it on 18% of genes.
   ClinVar is a known issue in the literature; this write-up quantifies it on
   one benchmark and reports a second axis that the fix does not reach.
 
-The defensible summary: **0.689 is a floor a supervised ClinVar method should be
+The defensible summary: **0.671 is a floor a supervised ClinVar method should be
 asked to clear, and it is not currently reported anywhere.**
 
 ## Reproduce

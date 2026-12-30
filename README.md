@@ -123,8 +123,8 @@ regime is where its tie behaviour decides the answer.
 ProteinGym's clinical benchmark: 62,727 ClinVar substitutions, 2,525 proteins.
 Its per-gene averaging reduces gene identity to chance exactly as intended
 (0.851 pooled, 0.500 per gene). Position inside the gene it does not reach --
-residue index alone reaches a mean per-gene AUC of 0.689, which is within 0.05
-of the lowest-scoring supervised predictor on the board.
+residue index alone reaches a mean per-gene AUC of 0.671 across 1,642 genes,
+within 0.073 of the lowest-scoring supervised predictor on the board.
 
 ## Honest limitations
 

@@ -17,12 +17,13 @@ import sys
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import StratifiedKFold
 
 from shortcut_audit import audit
 from shortcut_audit.core import b_position_only
 
-MIN_VARIANTS = 10      # a within-gene split needs enough rows to be worth fitting
-TEST_FRAC = 0.30
+TEST_FRAC = 0.30   # for the pooled audit only
+MAX_FOLDS = 5
 
 
 def load(path):
@@ -41,28 +42,42 @@ def load(path):
     return df.drop(columns=["target_seq"])
 
 
+def gene_auc(y, p, seed):
+    """Within-gene stratified k-fold; AUC per fold, then averaged.
+
+    Averaging per-fold AUCs rather than pooling out-of-fold predictions is
+    deliberate. Each fold fits its own model, so pooled predictions are not on
+    a common scale; measured against shuffled labels, pooling is biased by
+    -0.015 while this is biased by +0.005. See `bias` in the write-up.
+    """
+    k = min(MAX_FOLDS, int(y.sum()), int((1 - y).sum()))
+    if k < 2:
+        return None
+    aucs = []
+    folds = StratifiedKFold(k, shuffle=True, random_state=seed)
+    for tr_i, te_i in folds.split(np.zeros(len(y)), y):
+        tr = np.zeros(len(y), bool); tr[tr_i] = True
+        te = np.zeros(len(y), bool); te[te_i] = True
+        if len(set(y[tr])) < 2 or len(set(y[te])) < 2:
+            continue
+        s = b_position_only(y, tr, te, positions=p)
+        if s is not None:
+            aucs.append(roc_auc_score(y[te], s))
+    return float(np.mean(aucs)) if aucs else None
+
+
 def within_gene_position(df, seed, shuffle_labels=False):
     """Per-gene AUC of a baseline that knows only the residue index."""
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(1000 + seed)
     out = {}
     for pid, sub in df.groupby("protein_id", sort=True):
         y = sub["y"].to_numpy()
         if shuffle_labels:
             y = y.copy()
             rng.shuffle(y)
-        p = sub["pos"].to_numpy().astype(float)
-        n = len(sub)
-        if n < MIN_VARIANTS:
-            continue
-        te = rng.random(n) < TEST_FRAC
-        tr = ~te
-        if te.sum() < 3 or tr.sum() < 5:
-            continue
-        if len(set(y[te])) < 2 or len(set(y[tr])) < 2:
-            continue
-        s = b_position_only(y, tr, te, positions=p)
-        if s is not None:
-            out[pid] = roc_auc_score(y[te], s)
+        a = gene_auc(y, sub["pos"].to_numpy().astype(float), seed)
+        if a is not None:
+            out[pid] = a
     return pd.Series(out, name="position_auc")
 
 
@@ -103,8 +118,11 @@ def main():
     base = runs[0]
     size = df.groupby("protein_id").size().reindex(base.index)
     print(f"  variant-weighted mean          : {np.average(base, weights=size):.4f}")
+    print(f"  genes scored                   : {len(base)} of "
+          f"{df['protein_id'].nunique()}  ({int(size.sum())} variants, "
+          f"{100 * size.sum() / len(df):.0f}%)")
     print("\n  by gene size:")
-    for lo, hi in [(10, 20), (20, 50), (50, 150), (150, 10 ** 9)]:
+    for lo, hi in [(2, 10), (10, 20), (20, 50), (50, 150), (150, 10 ** 9)]:
         m = (size >= lo) & (size < hi)
         if m.sum():
             label = f"{lo}-{hi}" if hi < 10 ** 8 else f"{lo}+"
